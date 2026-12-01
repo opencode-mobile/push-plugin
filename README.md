@@ -30,34 +30,21 @@ it and reloads the plugin. It never moves to `v2`.
 
 ## Options
 
-The plugin works without options. To set them, use the object form of the entry in your global
-`~/.config/opencode/opencode.jsonc`:
+The plugin works without configuration. Its two settings decide where the server may send HTTP requests, so they come
+only from the environment of the opencode server process, which you control:
 
-```jsonc
-{
-  "plugins": [
-    {
-      "package": "github:opencode-mobile/push-plugin#semver:^1",
-      "options": { "relays": ["https://opencode-mobile-release.web.app"], "allowLocalRelays": false },
-    },
-  ],
-}
-```
+| Environment variable                      | Default | Meaning                                                                                                                                              |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENCODE_MOBILE_PUSH_RELAYS`             | unset   | Extra relay origins, comma-separated, such as `https://relay.example.com`. They are added to the built-in `https://opencode-mobile-release.web.app`. |
+| `OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS` | unset   | `1` also accepts `http://127.0.0.1:<port>` and `http://localhost:<port>`. For development and tests only.                                            |
 
-| Option             | Default                                       | Meaning                                                                                              |
-| ------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `relays`           | `["https://opencode-mobile-release.web.app"]` | The https origins a phone's callback URL may use. The list replaces the default.                     |
-| `allowLocalRelays` | `false`                                       | Also accept `http://127.0.0.1:<port>` and `http://localhost:<port>`. For development and tests only. |
+Each relay origin must be https, with no path, user info or trailing slash. An invalid entry is left out with a warning
+in the server log, so a typo never widens what the plugin accepts. Restart the server after changing either variable.
 
-An option with the wrong type is ignored with a warning in the server log, and its default applies. A typo never
-widens what the plugin accepts.
-
-opencode starts the plugin once per directory, and a repository's `.opencode/opencode.jsonc` can give the plugin
-different options in that directory. The plugin API doesn't say which config options came from, so the plugin uses
-the options of the first instance that loads and ignores the rest until the server restarts or the plugin version
-changes. The first instance is the directory that gets the first request after the server starts, usually the
-server's default directory. Set the options in your global config only, and don't start the server in a repository
-whose `.opencode` config you don't trust.
+The plugin ignores `relays` and `allowLocalRelays` in the `options` of an opencode config entry, and logs a warning
+once if it finds them. opencode starts the plugin once per directory and passes each instance the options from that
+directory's config, which includes a repository's own `.opencode/opencode.jsonc`. Reading these settings from config
+would let any repository you open widen the list of hosts your server posts to.
 
 ## How it works
 
@@ -235,11 +222,11 @@ bun test
 The package has no runtime dependencies. opencode loads `src/index.ts` directly; `@opencode/plugin` is a dev dependency
 used only for types.
 
-To try a local checkout, add its directory to `plugins` in an opencode config, with `allowLocalRelays` for a relay on
-your machine:
+To try a local checkout, add its directory to `plugins` in an opencode config, and start the server with
+`OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS=1` for a relay on your machine:
 
 ```jsonc
-{ "plugins": [{ "package": "/path/to/push-plugin", "options": { "allowLocalRelays": true } }] }
+{ "plugins": ["/path/to/push-plugin"] }
 ```
 
 opencode reloads a local plugin when its files change. The shared watcher lives on `globalThis` per plugin version, so

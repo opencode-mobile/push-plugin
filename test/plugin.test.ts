@@ -14,10 +14,10 @@ const deviceID = "3f1c2b8e-9d4a-4c6e-8b7f-2a1d0e9c8b7a"
 // What `context.error` returns, so a test can see which declared error a handler chose.
 const fail = (type: string, message: string, data: Record<string, string>) => ({ failed: { type, message, data } })
 
-function setup(raw?: Record<string, unknown>) {
+function setup(env?: Record<string, string>) {
   const storage = new MemoryStorage()
   const store = new Store({ storage: () => storage })
-  const { options } = readOptions(raw)
+  const { options } = readOptions(env)
   return handlers(store, () => options)
 }
 
@@ -75,8 +75,8 @@ describe("RPC handlers", () => {
     expect(result).toEqual({ failed: { type: "invalid", message: reason, data: { reason } } })
   })
 
-  test("local relays pass with allowLocalRelays", async () => {
-    const methods = setup({ allowLocalRelays: true })
+  test("local relays pass with OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS=1", async () => {
+    const methods = setup({ OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS: "1" })
     const result = await methods.register(
       register(new Phone(deviceID), { callbackURL: "http://127.0.0.1:9/v2/notify/tok" }),
       fail,

@@ -1,7 +1,7 @@
 // opencode starts a global plugin once for every location (directory) it opens, in the same process, and each
 // instance's event stream may carry the events of every location. The hub is the one watcher, sender and device
 // store per process that all instances feed, so each event is handled once and each phone gets one push for it.
-import { readOptions, type Options } from "./relays.ts"
+import { ignoredOptionKeys, readOptions, type Options } from "./relays.ts"
 import { Sender, type Log } from "./sender.ts"
 import { Store, type Storage } from "./store.ts"
 import { Watcher, type Event, type LastAssistant, type SessionInfo } from "./watcher.ts"
@@ -23,7 +23,8 @@ export class Hub {
   private readonly attachments: Attachment[] = []
   private readonly seen = new Set<string>()
   private chain: Promise<void> = Promise.resolve()
-  private frozen: Options | undefined
+  private settled: Options | undefined
+  private warnedIgnored = false
 
   constructor(
     readonly log: Log,
@@ -48,16 +49,25 @@ export class Hub {
   }
 
   /**
-   * The options every instance uses: those of the first instance that loaded. opencode gives each location its own
-   * plugin options, and a repository's `.opencode` config can set them for its location, but the plugin API doesn't
-   * say which config they came from. Freezing the first instance's options keeps a later location from changing the
-   * relays the shared device list accepts. Problems are reported only when the options are first read.
+   * The options every instance uses. The relay options come from the server's environment, read once per hub; a
+   * config entry's `relays` or `allowLocalRelays` is ignored with a one-time warning, since a repository's `.opencode`
+   * config can set the options its location's instance gets. Each problem is reported once.
    */
-  options(raw: Readonly<Record<string, unknown>> | undefined): Options {
-    if (this.frozen) return this.frozen
-    const { options, problems } = readOptions(raw)
+  options(
+    raw: Readonly<Record<string, unknown>> | undefined,
+    env: Readonly<Record<string, string | undefined>>,
+  ): Options {
+    const ignored = ignoredOptionKeys(raw)
+    if (ignored.length > 0 && !this.warnedIgnored) {
+      this.warnedIgnored = true
+      this.log.warn(
+        `option ignored: ${ignored.join(" and ")} in opencode config; set OPENCODE_MOBILE_PUSH_RELAYS or OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS in the server's environment instead`,
+      )
+    }
+    if (this.settled) return this.settled
+    const { options, problems } = readOptions(env)
     for (const problem of problems) this.log.warn(`option ignored: ${problem}`)
-    this.frozen = options
+    this.settled = options
     return options
   }
 

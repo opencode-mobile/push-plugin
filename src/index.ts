@@ -50,7 +50,7 @@ export default {
   id: "opencode-mobile-push",
   async setup(ctx: Context) {
     const hub = processHub(version, log)
-    const options = hub.options(ctx.options)
+    const options = hub.options(ctx.options, process.env)
     const detach = hub.attach({
       storage: {
         get: (key) => ctx.storage.get(key),

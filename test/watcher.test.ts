@@ -548,16 +548,23 @@ describe("hub", () => {
     expect(w.take()).toHaveLength(1)
   })
 
-  test("freezes the first instance's options; later locations can't change them", () => {
+  test("takes relay options from the environment and ignores config, warning once", () => {
     const warnings: string[] = []
     const hub = new Hub({ warn: (message) => void warnings.push(message) })
-    const first = hub.options({ allowLocalRelays: true, relays: "not a list" })
-    expect(first).toEqual({ relays: ["https://opencode-mobile-release.web.app"], allowLocalRelays: true })
-    expect(warnings).toHaveLength(1)
-    const later = hub.options({ allowLocalRelays: false, relays: ["https://relay.example.com"] })
-    expect(later).toBe(first)
-    expect(hub.options(undefined)).toBe(first)
-    expect(warnings).toHaveLength(1)
+    const env = { OPENCODE_MOBILE_PUSH_RELAYS: "https://relay.example.com,http://bad.example.com" }
+    // A repository config trying to widen what the server posts to.
+    const first = hub.options({ allowLocalRelays: true, relays: ["https://evil.example.com"] }, env)
+    expect(first).toEqual({
+      relays: ["https://opencode-mobile-release.web.app", "https://relay.example.com"],
+      allowLocalRelays: false,
+    })
+    expect(warnings).toHaveLength(2)
+    expect(warnings.some((warning) => warning.includes("relays and allowLocalRelays in opencode config"))).toBe(true)
+    expect(warnings.join()).not.toContain("evil")
+    // Later instances get the same options and no repeated warnings.
+    expect(hub.options({ relays: ["https://evil.example.com"] }, {})).toBe(first)
+    expect(hub.options(undefined, {})).toBe(first)
+    expect(warnings).toHaveLength(2)
   })
 
   test("uses the newest loaded instance and fails cleanly with none", async () => {

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { defaultRelays, readOptions, validCallbackURL } from "../src/relays.ts"
+import { defaultRelays, ignoredOptionKeys, readOptions, validCallbackURL } from "../src/relays.ts"
 
 const defaults = readOptions(undefined).options
-const local = readOptions({ allowLocalRelays: true }).options
+const local = readOptions({ OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS: "1" }).options
 const relay = "https://opencode-mobile-release.web.app"
 
 describe("callback URL", () => {
@@ -58,34 +58,51 @@ describe("callback URL", () => {
   })
 })
 
-describe("options", () => {
-  test("relays replaces the default list", () => {
-    const { options, problems } = readOptions({ relays: ["https://relay.example.com"] })
-    expect(problems).toEqual([])
-    expect(validCallbackURL("https://relay.example.com/v2/notify/abc", options)).toBe(true)
-    expect(validCallbackURL(`${relay}/v2/notify/abc`, options)).toBe(false)
+describe("options from the environment", () => {
+  test("default to the built-in relay and no local relays", () => {
+    expect(readOptions({})).toEqual({ options: { relays: defaultRelays, allowLocalRelays: false }, problems: [] })
+    expect(readOptions(undefined).options).toEqual(defaults)
   })
 
-  test("an empty relay list allows nothing", () => {
-    const { options } = readOptions({ relays: [] })
-    expect(validCallbackURL(`${relay}/v2/notify/abc`, options)).toBe(false)
+  test("OPENCODE_MOBILE_PUSH_RELAYS adds origins to the default list", () => {
+    const { options, problems } = readOptions({
+      OPENCODE_MOBILE_PUSH_RELAYS: " https://relay.example.com, https://relay2.example.com ,,https://relay.example.com",
+    })
+    expect(problems).toEqual([])
+    expect(options.relays).toEqual([relay, "https://relay.example.com", "https://relay2.example.com"])
+    expect(validCallbackURL("https://relay2.example.com/v2/notify/abc", options)).toBe(true)
+    expect(validCallbackURL(`${relay}/v2/notify/abc`, options)).toBe(true)
   })
 
   test.each([
-    ["not a list", "https://relay.example.com"],
-    ["http origins", ["http://relay.example.com"]],
-    ["a path", ["https://relay.example.com/v2"]],
-    ["a trailing slash", ["https://relay.example.com/"]],
-    ["non-strings", [42]],
-  ])("bad relays (%s) fall back to the default and are reported", (_, relays) => {
-    const { options, problems } = readOptions({ relays })
-    expect(options.relays).toEqual(defaultRelays)
+    ["http", "http://relay.example.com"],
+    ["a path", "https://relay.example.com/v2"],
+    ["a trailing slash", "https://relay.example.com/"],
+    ["userinfo", "https://user@relay.example.com"],
+    ["not a URL", "relay.example.com"],
+  ])("leaves out an entry with %s and reports it", (_, entry) => {
+    const { options, problems } = readOptions({ OPENCODE_MOBILE_PUSH_RELAYS: `${entry},https://ok.example.com` })
+    expect(options.relays).toEqual([relay, "https://ok.example.com"])
     expect(problems).toHaveLength(1)
+    expect(problems[0]).not.toContain(entry)
   })
 
-  test("a non-boolean allowLocalRelays stays off", () => {
-    const { options, problems } = readOptions({ allowLocalRelays: "true" })
-    expect(options.allowLocalRelays).toBe(false)
-    expect(problems).toHaveLength(1)
+  test("OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS=1 is the only way to allow local relays", () => {
+    expect(readOptions({ OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS: "1" }).options.allowLocalRelays).toBe(true)
+    expect(readOptions({ OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS: "0" })).toMatchObject({
+      options: { allowLocalRelays: false },
+      problems: [],
+    })
+    for (const value of ["true", "yes", " 1"]) {
+      const { options, problems } = readOptions({ OPENCODE_MOBILE_PUSH_ALLOW_LOCAL_RELAYS: value })
+      expect(options.allowLocalRelays).toBe(false)
+      expect(problems).toHaveLength(1)
+    }
+  })
+
+  test("config options for relays are recognised so they can be ignored", () => {
+    expect(ignoredOptionKeys(undefined)).toEqual([])
+    expect(ignoredOptionKeys({ other: 1 })).toEqual([])
+    expect(ignoredOptionKeys({ relays: [], allowLocalRelays: false })).toEqual(["relays", "allowLocalRelays"])
   })
 })
