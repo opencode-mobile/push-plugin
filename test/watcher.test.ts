@@ -548,6 +548,18 @@ describe("hub", () => {
     expect(w.take()).toHaveLength(1)
   })
 
+  test("freezes the first instance's options; later locations can't change them", () => {
+    const warnings: string[] = []
+    const hub = new Hub({ warn: (message) => void warnings.push(message) })
+    const first = hub.options({ allowLocalRelays: true, relays: "not a list" })
+    expect(first).toEqual({ relays: ["https://opencode-mobile-release.web.app"], allowLocalRelays: true })
+    expect(warnings).toHaveLength(1)
+    const later = hub.options({ allowLocalRelays: false, relays: ["https://relay.example.com"] })
+    expect(later).toBe(first)
+    expect(hub.options(undefined)).toBe(first)
+    expect(warnings).toHaveLength(1)
+  })
+
   test("uses the newest loaded instance and fails cleanly with none", async () => {
     const hub = new Hub(silentLog, { fetch: fakeRelay().fetch })
     expect(hub.store.hasDevices()).rejects.toThrow("no plugin instance is loaded")

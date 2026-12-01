@@ -114,6 +114,23 @@ describe("RPC handlers", () => {
     })
   })
 
+  test("recognises errors from another evaluation of the module", async () => {
+    // opencode evaluates a local plugin once per location, so the shared store's error classes can differ from the
+    // handler's. Fake a store whose errors are plain Errors with the same tag.
+    const foreign = (tag: string, fields: Record<string, string>) => Object.assign(new Error("x"), { tag, ...fields })
+    const store = {
+      register: async () => {
+        throw foreign("invalid", { reason: "expiresAt must be in the future" })
+      },
+      update: async () => {
+        throw foreign("not_found", { deviceID })
+      },
+    } as unknown as Store
+    const methods = handlers(store, () => readOptions(undefined).options)
+    expect(await methods.register(register(new Phone(deviceID)), fail)).toMatchObject({ failed: { type: "invalid" } })
+    expect(await methods.update({ deviceID }, fail)).toMatchObject({ failed: { type: "not_found" } })
+  })
+
   test("remove with a malformed ID is invalid", async () => {
     const result = (await setup().remove({ deviceID: "x" }, fail)) as ReturnType<typeof fail>
     expect(result.failed.type).toBe("invalid")

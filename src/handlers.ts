@@ -1,7 +1,7 @@
 // The RPC methods, apart from opencode's plumbing so they can be tested on their own.
 import type { Options } from "./relays.ts"
 import { protocol } from "./rpc.ts"
-import { InvalidError, NotFoundError, type Level, type Platform, type Store } from "./store.ts"
+import { isInvalid, isNotFound, type Level, type Platform, type Store } from "./store.ts"
 import { version } from "./version.ts"
 
 /** Builds a declared RPC error, as `context.error` does. */
@@ -20,7 +20,7 @@ const text = (input: Input, key: string) => String(input[key])
 
 export function handlers(store: Store, options: () => Options) {
   const invalid = (error: unknown, fail: Fail<"invalid">) => {
-    if (error instanceof InvalidError) return fail("invalid", error.reason, { reason: error.reason })
+    if (isInvalid(error)) return fail("invalid", error.reason, { reason: error.reason })
     throw error
   }
   return {
@@ -59,7 +59,7 @@ export function handlers(store: Store, options: () => Options) {
         })
         return {}
       } catch (error) {
-        if (error instanceof NotFoundError) return fail("not_found", error.message, { deviceID: error.deviceID })
+        if (isNotFound(error)) return fail("not_found", error.message, { deviceID: error.deviceID })
         return invalid(error, fail)
       }
     },

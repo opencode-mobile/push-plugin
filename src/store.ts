@@ -52,17 +52,31 @@ export interface Patch {
   readonly settings?: { readonly default: Level }
 }
 
+// opencode may evaluate this module once per location while every instance shares one store, so callers recognise
+// these errors by `tag`, never with `instanceof`.
 export class InvalidError extends Error {
+  readonly tag = "invalid"
   constructor(readonly reason: string) {
     super(reason)
   }
 }
 
 export class NotFoundError extends Error {
+  readonly tag = "not_found"
   constructor(readonly deviceID: string) {
     super(`No phone registered with ID ${deviceID}.`)
   }
 }
+
+export const isInvalid = (error: unknown): error is InvalidError =>
+  error instanceof Error &&
+  (error as Partial<InvalidError>).tag === "invalid" &&
+  typeof (error as InvalidError).reason === "string"
+
+export const isNotFound = (error: unknown): error is NotFoundError =>
+  error instanceof Error &&
+  (error as Partial<NotFoundError>).tag === "not_found" &&
+  typeof (error as NotFoundError).deviceID === "string"
 
 /** Which phones were sent a notification, so a clear goes only to them. */
 export interface Sent {

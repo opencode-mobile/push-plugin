@@ -3,7 +3,6 @@
 import type { Plugin } from "@opencode/plugin"
 import { handlers } from "./handlers.ts"
 import { isCurrent, processHub } from "./hub.ts"
-import { readOptions } from "./relays.ts"
 import { PushRpc } from "./rpc.ts"
 import type { Log } from "./sender.ts"
 import type { Json } from "./store.ts"
@@ -50,10 +49,8 @@ async function follow(ctx: Context, offer: (event: Event) => void, signal: Abort
 export default {
   id: "opencode-mobile-push",
   async setup(ctx: Context) {
-    const { options, problems } = readOptions(ctx.options)
-    for (const problem of problems) log.warn(`option ignored: ${problem}`)
-
     const hub = processHub(version, log)
+    const options = hub.options(ctx.options)
     const detach = hub.attach({
       storage: {
         get: (key) => ctx.storage.get(key),

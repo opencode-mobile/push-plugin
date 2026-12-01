@@ -1,6 +1,6 @@
 {
   "name": "opencode-mobile-push-plugin",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Push notifications for the OpenCode Mobile apps, as an opencode server plugin.",
   "license": "MIT",
   "type": "module",

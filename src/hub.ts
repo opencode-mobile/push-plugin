@@ -1,6 +1,7 @@
 // opencode starts a global plugin once for every location (directory) it opens, in the same process, and each
 // instance's event stream may carry the events of every location. The hub is the one watcher, sender and device
 // store per process that all instances feed, so each event is handled once and each phone gets one push for it.
+import { readOptions, type Options } from "./relays.ts"
 import { Sender, type Log } from "./sender.ts"
 import { Store, type Storage } from "./store.ts"
 import { Watcher, type Event, type LastAssistant, type SessionInfo } from "./watcher.ts"
@@ -22,6 +23,7 @@ export class Hub {
   private readonly attachments: Attachment[] = []
   private readonly seen = new Set<string>()
   private chain: Promise<void> = Promise.resolve()
+  private frozen: Options | undefined
 
   constructor(
     readonly log: Log,
@@ -43,6 +45,20 @@ export class Hub {
     const attachment = this.attachments.at(-1)
     if (!attachment) throw new Error("no plugin instance is loaded")
     return attachment
+  }
+
+  /**
+   * The options every instance uses: those of the first instance that loaded. opencode gives each location its own
+   * plugin options, and a repository's `.opencode` config can set them for its location, but the plugin API doesn't
+   * say which config they came from. Freezing the first instance's options keeps a later location from changing the
+   * relays the shared device list accepts. Problems are reported only when the options are first read.
+   */
+  options(raw: Readonly<Record<string, unknown>> | undefined): Options {
+    if (this.frozen) return this.frozen
+    const { options, problems } = readOptions(raw)
+    for (const problem of problems) this.log.warn(`option ignored: ${problem}`)
+    this.frozen = options
+    return options
   }
 
   get attached() {

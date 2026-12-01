@@ -14,7 +14,7 @@ and stop using this plugin. See [Relation to built-in push](#relation-to-built-i
 You need an opencode v2 server (tested with 2.4.3) with a server password, which the apps need anyway.
 
 ```sh
-opencode plugin add github:opencode-mobile/push-plugin
+opencode plugin add 'github:opencode-mobile/push-plugin#semver:^1'
 opencode plugin list
 ```
 
@@ -25,8 +25,8 @@ The OpenCode Mobile apps can also do this for you. When a server has neither bui
 notification settings offer **Set up**, which starts a session that asks the agent to run the two commands above. You
 approve the shell command in the app.
 
-A plain `github:` install stays on the version it installed. `opencode plugin update` moves it to the latest commit, or
-add the plugin as `github:opencode-mobile/push-plugin#main` to follow the branch.
+`#semver:^1` follows the release tags. opencode checks for a newer `v1.x.y` tag on startup and every 24 hours, installs
+it and reloads the plugin. It never moves to `v2`.
 
 ## Options
 
@@ -37,7 +37,7 @@ The plugin works without options. To set them, use the object form of the entry 
 {
   "plugins": [
     {
-      "package": "github:opencode-mobile/push-plugin",
+      "package": "github:opencode-mobile/push-plugin#semver:^1",
       "options": { "relays": ["https://opencode-mobile-release.web.app"], "allowLocalRelays": false },
     },
   ],
@@ -51,6 +51,13 @@ The plugin works without options. To set them, use the object form of the entry 
 
 An option with the wrong type is ignored with a warning in the server log, and its default applies. A typo never
 widens what the plugin accepts.
+
+opencode starts the plugin once per directory, and a repository's `.opencode/opencode.jsonc` can give the plugin
+different options in that directory. The plugin API doesn't say which config options came from, so the plugin uses
+the options of the first instance that loads and ignores the rest until the server restarts or the plugin version
+changes. The first instance is the directory that gets the first request after the server starts, usually the
+server's default directory. Set the options in your global config only, and don't start the server in a repository
+whose `.opencode` config you don't trust.
 
 ## How it works
 
@@ -104,7 +111,7 @@ The TypeScript definition is exported as `opencode-mobile-push-plugin/rpc`.
 
 ### `info`
 
-Input `{}`. Output `{"version": "0.1.0", "protocol": 1}`. `version` is the plugin's version. `protocol` changes
+Input `{}`. Output `{"version": "1.0.0", "protocol": 1}`. `version` is the plugin's version. `protocol` changes
 only when the RPC changes in a way the apps must know about.
 
 ### `register`
@@ -207,7 +214,15 @@ bells and pausing. Until then (see anomalyco/opencode#67493), the apps pick a pa
 
 If a server later accepts the relay in built-in push, the apps register there and call the plugin's `remove`, so each
 event reaches the phone once. After that, you can uninstall the plugin with
-`opencode plugin remove github:opencode-mobile/push-plugin`.
+`opencode plugin remove 'github:opencode-mobile/push-plugin#semver:^1'`.
+
+## Releasing
+
+1. Bump `version` in `package.json` and `src/version.ts` (a test checks they match).
+2. Commit, then tag the commit `v1.x.y` and push the tag.
+
+Installs made with `#semver:^1` pick up the new tag by themselves within a day, or right away with
+`opencode plugin update`. A breaking change to the RPC or the options needs `v2.0.0` and a new install command.
 
 ## Development
 
