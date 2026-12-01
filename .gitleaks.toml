@@ -1,0 +1,8 @@
+# gitleaks config for local runs.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway push crypto test vectors"
+paths = ['''^test/fixtures/crypto-vectors\.json$''']

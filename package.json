@@ -1,0 +1,36 @@
+{
+  "name": "opencode-mobile-push-plugin",
+  "version": "0.1.0",
+  "description": "Push notifications for the OpenCode Mobile apps, as an opencode server plugin.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opencode-mobile/push-plugin.git"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "push",
+    "notifications"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.3",
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
+  }
+}
